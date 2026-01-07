@@ -20,6 +20,7 @@ public class FileRepository<T> {
         }
     }
 
+    @SuppressWarnings("unchecked")
     public List<T> findAll() {
         File file = new File(filePath);
 

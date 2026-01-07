@@ -2,8 +2,9 @@ package com.bankingapp.model;
 
 import java.io.Serializable;
 
-public class User implements Serializable{
-    private static final long serialVerionUID = 1L;
+public class User implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     private String userId;
     private String fullName;
@@ -11,10 +12,9 @@ public class User implements Serializable{
     private String passwordHash;
     private String role;
 
-    public User(){
-    }
+    public User() {}
 
-    public User(String userId, String fullName, String email, String passwordHash, String role){
+    public User(String userId, String fullName, String email, String passwordHash, String role) {
         this.userId = userId;
         this.fullName = fullName;
         this.email = email;
@@ -22,12 +22,12 @@ public class User implements Serializable{
         this.role = role;
     }
 
-    //Getters and Setters
-    public String getUserId(){
+    // Getters & Setters
+    public String getUserId() {
         return userId;
     }
 
-    public void setUserId(String userId){
+    public void setUserId(String userId) {
         this.userId = userId;
     }
 
@@ -64,9 +64,9 @@ public class User implements Serializable{
     }
 
     @Override
-    public String toString(){
+    public String toString() {
         return "User{" +
-                "userId='" + userId + '\''+
+                "userId='" + userId + '\'' +
                 ", fullName='" + fullName + '\'' +
                 ", email='" + email + '\'' +
                 ", role='" + role + '\'' +
