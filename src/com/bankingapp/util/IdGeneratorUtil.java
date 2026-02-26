@@ -3,9 +3,10 @@ package com.bankingapp.util;
 import java.util.UUID;
 
 public class IdGeneratorUtil {
-    private IdGeneratorUtil(){}
 
-    public static String generateUserId(){
+    private IdGeneratorUtil() {}
+
+    public static String generateUserId() {
         return "USR-" + UUID.randomUUID().toString().substring(0, 10).toUpperCase();
     }
 
@@ -17,4 +18,3 @@ public class IdGeneratorUtil {
         return "TXN-" + UUID.randomUUID().toString().substring(0, 12).toUpperCase();
     }
 }
-

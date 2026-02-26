@@ -10,29 +10,33 @@ public class FileRepository<T> {
 
     public FileRepository(String filePath) {
         this.filePath = filePath;
+        // Ensure parent directories exist
+        File file = new File(filePath);
+        if (file.getParentFile() != null) {
+            file.getParentFile().mkdirs();
+        }
     }
 
     public void saveAll(List<T> dataList) {
-        try(ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(filePath))) {
+        try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(filePath))) {
             oos.writeObject(dataList);
         } catch (IOException e) {
-            throw new RuntimeException("Error saving data to file : " + filePath, e);
+            throw new RuntimeException("Error saving data to file: " + filePath, e);
         }
     }
 
     @SuppressWarnings("unchecked")
     public List<T> findAll() {
         File file = new File(filePath);
-
-        if(!file.exists()){
-            return new ArrayList<>();
-        }
-
+        if (!file.exists()) return new ArrayList<>();
         try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(filePath))) {
             return (List<T>) ois.readObject();
+        } catch (IOException | ClassNotFoundException e) {
+            throw new RuntimeException("Error reading data from file: " + filePath, e);
         }
-        catch(IOException | ClassNotFoundException e){
-            throw new RuntimeException("Error reading data from file : " + filePath, e);
-        }
+    }
+
+    public String getFilePath() {
+        return filePath;
     }
 }

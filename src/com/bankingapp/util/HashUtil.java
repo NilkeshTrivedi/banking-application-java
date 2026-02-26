@@ -5,33 +5,25 @@ import java.security.NoSuchAlgorithmException;
 
 public class HashUtil {
 
-    private HashUtil(){
-    }
+    private HashUtil() {}
 
-    public static String hashPassword(String password){
-        try{
+    public static String hashPassword(String password) {
+        try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] hashedBytes = digest.digest(password.getBytes());
-
-            return bytestoHex(hashedBytes);
+            return bytesToHex(hashedBytes);
         } catch (NoSuchAlgorithmException e) {
-
             throw new RuntimeException("Error hashing password", e);
         }
     }
 
-    private static String bytestoHex(byte[] bytes){
-
-        StringBuilder hexString = new StringBuilder();
-
-        for(byte b : bytes){
-            String hex = Integer.toHexString(0xff & b);
-
-            if(hex.length() == 1){
-                hexString.append('0');
-            }
-            hexString.append(hex);
+    private static String bytesToHex(byte[] bytes) {
+        StringBuilder hex = new StringBuilder();
+        for (byte b : bytes) {
+            String h = Integer.toHexString(0xff & b);
+            if (h.length() == 1) hex.append('0');
+            hex.append(h);
         }
-        return hexString.toString();
+        return hex.toString();
     }
 }
