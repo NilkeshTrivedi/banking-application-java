@@ -9,13 +9,6 @@ import com.bankingapp.model.User;
 import java.util.List;
 import java.util.Scanner;
 
-/**
- * ConsoleUI — text-based interactive menu for the Banking Application.
- *
- * Roles:
- *   CUSTOMER — can view own accounts, deposit, withdraw, transfer, view history
- *   ADMIN    — everything + manage users and view full DB report
- */
 public class ConsoleUI {
 
     private final AppContext ctx;
@@ -31,7 +24,6 @@ public class ConsoleUI {
         System.out.println("║   🏦  BANKING APPLICATION v2.0   ║");
         System.out.println("╚══════════════════════════════════╝");
 
-        // Bootstrap default admin if no users exist
         if (ctx.userRepository.findAll().isEmpty()) {
             ctx.userService.register("Admin User", "admin@bank.com", "0000000000", "admin123", "ADMIN");
             System.out.println("  [System] Default admin created → admin@bank.com / admin123");
@@ -104,10 +96,10 @@ public class ConsoleUI {
         switch (choice) {
             case 1 -> listMyAccounts(user);
             case 2 -> openAccount(user);
-            case 3 -> deposit();
-            case 4 -> withdraw();
-            case 5 -> transfer();
-            case 6 -> txHistory();
+            case 3 -> deposit(user);       // ✅ user passed — ownership enforced
+            case 4 -> withdraw(user);      // ✅ user passed — ownership enforced
+            case 5 -> transfer(user);      // ✅ user passed — only own FROM account
+            case 6 -> txHistory(user);     // ✅ user passed — only own account history
             case 7 -> changePassword(user);
             case 8 -> { ctx.userService.logout(); System.out.println("  Logged out."); }
             default -> System.out.println("  Invalid option.");
@@ -138,49 +130,47 @@ public class ConsoleUI {
         }
     }
 
-    private void deposit() {
-        String acc = prompt("Account Number");
-        double amt = promptDouble("Amount (₹)");
+    private void deposit(User user) {
+        String acc  = prompt("Account Number");
+        double amt  = promptDouble("Amount (₹)");
         String desc = prompt("Description (or Enter to skip)");
         try {
-            ctx.accountService.deposit(acc, amt, desc.isBlank() ? null : desc);
-            System.out.println("  ✅ Deposited ₹" + String.format("%.2f", amt) +
-                    " → Balance: ₹" + String.format("%.2f", ctx.accountService.getBalance(acc)));
+            ctx.accountService.deposit(user.getUserId(), acc, amt, desc.isBlank() ? null : desc);
+            System.out.println("  ✅ Deposited ₹" + String.format("%.2f", amt));
         } catch (Exception e) {
             System.out.println("  ❌ " + e.getMessage());
         }
     }
 
-    private void withdraw() {
-        String acc = prompt("Account Number");
-        double amt = promptDouble("Amount (₹)");
+    private void withdraw(User user) {
+        String acc  = prompt("Account Number");
+        double amt  = promptDouble("Amount (₹)");
         String desc = prompt("Description (or Enter to skip)");
         try {
-            ctx.accountService.withdraw(acc, amt, desc.isBlank() ? null : desc);
-            System.out.println("  ✅ Withdrawn ₹" + String.format("%.2f", amt) +
-                    " → Balance: ₹" + String.format("%.2f", ctx.accountService.getBalance(acc)));
+            ctx.accountService.withdraw(user.getUserId(), acc, amt, desc.isBlank() ? null : desc);
+            System.out.println("  ✅ Withdrawn ₹" + String.format("%.2f", amt));
         } catch (Exception e) {
             System.out.println("  ❌ " + e.getMessage());
         }
     }
 
-    private void transfer() {
+    private void transfer(User user) {
         String from = prompt("From Account Number");
         String to   = prompt("To Account Number");
         double amt  = promptDouble("Amount (₹)");
         String desc = prompt("Description (or Enter to skip)");
         try {
-            ctx.accountService.transfer(from, to, amt, desc.isBlank() ? null : desc);
-            System.out.println("  ✅ Transferred ₹" + String.format("%.2f", amt) + " from " + from + " to " + to);
+            ctx.accountService.transfer(user.getUserId(), from, to, amt, desc.isBlank() ? null : desc);
+            System.out.println("  ✅ Transferred ₹" + String.format("%.2f", amt) + " → " + to);
         } catch (Exception e) {
             System.out.println("  ❌ " + e.getMessage());
         }
     }
 
-    private void txHistory() {
+    private void txHistory(User user) {
         String acc = prompt("Account Number");
         try {
-            List<Transaction> txns = ctx.accountService.getTransactionHistory(acc);
+            List<Transaction> txns = ctx.accountService.getTransactionHistory(user.getUserId(), acc);
             if (txns.isEmpty()) { System.out.println("  No transactions found."); return; }
             System.out.printf("  %-16s %-10s %14s  %s%n", "TX ID", "TYPE", "AMOUNT (₹)", "TIMESTAMP");
             System.out.println("  " + "─".repeat(60));
@@ -194,8 +184,8 @@ public class ConsoleUI {
     }
 
     private void changePassword(User user) {
-        String old  = prompt("Current Password");
-        String neu  = prompt("New Password");
+        String old = prompt("Current Password");
+        String neu = prompt("New Password");
         try {
             ctx.userService.changePassword(user.getUserId(), old, neu);
             System.out.println("  ✅ Password updated.");
@@ -319,7 +309,7 @@ public class ConsoleUI {
 
     private int promptInt(String label) {
         System.out.print("  " + label + ": ");
-        try { int v = Integer.parseInt(scanner.nextLine().trim()); return v; }
+        try { return Integer.parseInt(scanner.nextLine().trim()); }
         catch (NumberFormatException e) { return -1; }
     }
 

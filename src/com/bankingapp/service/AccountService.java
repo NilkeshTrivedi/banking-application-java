@@ -26,7 +26,6 @@ public class AccountService {
         String accNumber = IdGeneratorUtil.generateAccountNumber();
         Account account = new Account(accNumber, userId, initialDeposit, "ACTIVE", type, DateUtil.now());
         accountRepository.save(account);
-
         if (initialDeposit > 0) {
             recordTransaction(accNumber, null, "DEPOSIT", initialDeposit, "Initial deposit");
         }
@@ -56,20 +55,28 @@ public class AccountService {
         accountRepository.update(account);
     }
 
-    // ─── Transactions ────────────────────────────────────────────────────────
+    // ─── Transactions (with ownership verification) ───────────────────────────
 
-    public void deposit(String accountNumber, double amount, String description) {
+    /**
+     * Deposit — only the account owner can deposit into their own account.
+     */
+    public void deposit(String requestingUserId, String accountNumber, double amount, String description) {
         if (amount <= 0) throw new IllegalArgumentException("Deposit amount must be positive.");
         Account account = getActiveAccount(accountNumber);
+        verifyOwnership(requestingUserId, account, "deposit into");
         account.deposit(amount);
         accountRepository.update(account);
         recordTransaction(accountNumber, null, "DEPOSIT", amount,
                 description != null ? description : "Deposit");
     }
 
-    public void withdraw(String accountNumber, double amount, String description) {
+    /**
+     * Withdraw — only the account owner can withdraw from their own account.
+     */
+    public void withdraw(String requestingUserId, String accountNumber, double amount, String description) {
         if (amount <= 0) throw new IllegalArgumentException("Withdrawal amount must be positive.");
         Account account = getActiveAccount(accountNumber);
+        verifyOwnership(requestingUserId, account, "withdraw from");
         if (!account.withdraw(amount)) {
             throw new RuntimeException("Insufficient balance. Available: ₹" + account.getBalance());
         }
@@ -78,12 +85,21 @@ public class AccountService {
                 description != null ? description : "Withdrawal");
     }
 
-    public void transfer(String fromAccountNumber, String toAccountNumber, double amount, String description) {
+    /**
+     * Transfer — only the owner of the FROM account can initiate a transfer.
+     * The TO account can belong to anyone (that's the point of a transfer).
+     */
+    public void transfer(String requestingUserId, String fromAccountNumber,
+                         String toAccountNumber, double amount, String description) {
         if (amount <= 0) throw new IllegalArgumentException("Transfer amount must be positive.");
-        if (fromAccountNumber.equals(toAccountNumber)) throw new IllegalArgumentException("Cannot transfer to the same account.");
+        if (fromAccountNumber.equals(toAccountNumber))
+            throw new IllegalArgumentException("Cannot transfer to the same account.");
 
         Account from = getActiveAccount(fromAccountNumber);
-        Account to = getActiveAccount(toAccountNumber);
+        Account to   = getActiveAccount(toAccountNumber);
+
+        // ✅ Security gate — only the owner of FROM account can send money
+        verifyOwnership(requestingUserId, from, "transfer from");
 
         if (!from.withdraw(amount)) {
             throw new RuntimeException("Insufficient balance. Available: ₹" + from.getBalance());
@@ -99,7 +115,20 @@ public class AccountService {
 
     // ─── Queries ─────────────────────────────────────────────────────────────
 
-    public Account getAccount(String accountNumber) {
+    /**
+     * Get account — only owner can view their own account.
+     */
+    public Account getAccount(String requestingUserId, String accountNumber) {
+        Account account = accountRepository.findByAccountNumber(accountNumber);
+        if (account == null) throw new RuntimeException("Account not found: " + accountNumber);
+        verifyOwnership(requestingUserId, account, "view");
+        return account;
+    }
+
+    /**
+     * Admin-only — no ownership check.
+     */
+    public Account getAccountAdmin(String accountNumber) {
         Account account = accountRepository.findByAccountNumber(accountNumber);
         if (account == null) throw new RuntimeException("Account not found: " + accountNumber);
         return account;
@@ -113,7 +142,13 @@ public class AccountService {
         return accountRepository.findAll();
     }
 
-    public List<Transaction> getTransactionHistory(String accountNumber) {
+    /**
+     * Transaction history — only owner can view their account's history.
+     */
+    public List<Transaction> getTransactionHistory(String requestingUserId, String accountNumber) {
+        Account account = accountRepository.findByAccountNumber(accountNumber);
+        if (account == null) throw new RuntimeException("Account not found: " + accountNumber);
+        verifyOwnership(requestingUserId, account, "view transactions of");
         return transactionRepository.findByAccountNumber(accountNumber);
     }
 
@@ -121,11 +156,24 @@ public class AccountService {
         return transactionRepository.findAll();
     }
 
-    public double getBalance(String accountNumber) {
-        return getAccount(accountNumber).getBalance();
+    public double getBalance(String requestingUserId, String accountNumber) {
+        return getAccount(requestingUserId, accountNumber).getBalance();
     }
 
     // ─── Helpers ─────────────────────────────────────────────────────────────
+
+    /**
+     * Core security check — verifies the requesting user owns the account.
+     * This is called before every sensitive operation.
+     */
+    private void verifyOwnership(String requestingUserId, Account account, String action) {
+        if (!account.getUserId().equals(requestingUserId)) {
+            throw new RuntimeException(
+                    "❌ Unauthorized: You do not have permission to " + action +
+                            " account " + account.getAccountNumber() + "."
+            );
+        }
+    }
 
     private Account getActiveAccount(String accountNumber) {
         Account account = accountRepository.findByAccountNumber(accountNumber);
